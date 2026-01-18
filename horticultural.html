@@ -1,0 +1,169 @@
+<head>
+    <script src="https://unpkg.com/kaplay@3001.0.19/dist/kaplay.js"></script>
+    <script src="game.js"></script>
+    <script src="rendering.js"></script>
+</head>
+<!--
+The cycle of life:
+dirt -> ploughed -> planted -> watered1 -> watered2 ... wateredk -> ripe -> dirt
+-->
+
+<body>
+    <script>
+        let ename = "";
+        let sessionid = "";
+        let k = null;
+        const gameState = new GameState();
+
+        function block_for_auth(sid) {
+            //ename = "@911253cf-885e-5a71-b0e4-c9df4cb6cd40";
+            fetch("https://ppauth.onrender.com/ename/" + sid)
+                .then(res => {
+                    res.text().then(nm => {
+                        ename = nm;
+                        init_k();
+                    })
+                });
+        }
+
+        function present_qr(qr) {
+            const div = document.createElement("div");
+            div.innerHTML = qr + "<br/>Scan with eid app to authenticate";
+            document.body.appendChild(div);
+        }
+
+        function get_qr_for_ename() {
+            // note, the endpoint can be spun down,
+            // and so this may take about a minute...
+            fetch("https://ppauth.onrender.com/headless/ppfarm")
+                .then(res => {
+                    res.json().then(data => {
+                        sessionid = data['session'];
+                        present_qr(data['qr']);
+                        setTimeout(block_for_auth, 50, sessionid);
+                    })
+                });
+        }
+
+
+        const SEEDS_TAG = "seeds";
+        const PLOUGHED_TAG = "ploughed";
+
+
+        function init_k() {
+            kp = kaplay({
+                background: "#a4a4b3",
+                global: false,
+                debug: true,
+            });
+            // Rendering constants
+            const TILE_SZ = 48;
+            const DIRT_S = kp.Color.fromHex("#C4A484");
+
+            function emptyTileDrawer() {
+                return [
+                    kp.sprite("dirt"),
+                    kp.area(),
+                    kp.body(),
+                    TILE_T,
+                ];
+            }
+
+            kp.loadSprite("dirt", "dirt_t.png");
+            kp.loadSprite(PLOUGHED_TAG, "ploughed_t.png");
+            kp.loadSprite(SEEDS_TAG, "seeds_a.png", {
+                sliceX: 4,
+                sliceY: 1,
+            });
+
+            const level = kp.addLevel(gameState.toArrayOfStrings(), {
+                tileWidth: TILE_SZ,
+                tileHeight: TILE_SZ,
+                // The position of the top left block
+                pos: kp.vec2(50, 50),
+                tiles: {
+                    " ": emptyTileDrawer
+                },
+            })
+
+            const toolLabel = kp.add([
+                kp.pos(50, TILE_SZ * (gameState.field.length + 1)),
+                kp.text("current tool: plough", {
+                    size: 18, // 48 pixels tall
+                    width: 320, // it'll wrap to next line when width exceeds this value
+                    font: "sans-serif", // specify any font you loaded or browser built-in
+                }),
+            ])
+            const cropsLabel = kp.add([
+                kp.pos(50, TILE_SZ * (gameState.field.length + 2)),
+                kp.text("crops collected: 0", {
+                    size: 18, // 48 pixels tall
+                    width: 320, // it'll wrap to next line when width exceeds this value
+                    font: "sans-serif", // specify any font you loaded or browser built-in
+                }),
+            ])
+
+            const helpLabel = kp.add([
+                kp.pos(50, TILE_SZ * (gameState.field.length + 4)),
+                kp.text("'n' for next tool\n'F2' to save\n'F6' to load", {
+                    size: 18,
+                    width: 500,
+                    font: "sans-serif",
+                }),
+            ])
+
+            function update_collected_label(gameState) {
+                cropsLabel.text = "crops collected: " + gameState.collected;
+            }
+
+            kp.onClick(TILE_T, (tile) => {
+                const gtile = gameState.applyTool(tile.tilePos.y, tile.tilePos.x);
+                tileToRender(k, gtile, tile)
+                update_collected_label(gameState);
+            });
+
+            kp.onKeyPress("n", () => {
+                toolLabel.text = "current tool: " + gameState.nextTool();
+            });
+            kp.onKeyPress("f2", () => {
+                if (ename === "") {
+                    alert("No authenticated ename");
+                    return;
+                }
+                fetch("/save", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        'Accept': 'application/json',
+                    },
+                    body: gameState.toJson(ename),
+                }).then(() => {
+                    alert("Game saved!");
+                });
+            });
+            kp.onKeyPress("f6", () => {
+                if (ename === "") {
+                    alert("No authenticated ename");
+                    return;
+                }
+                fetch("/load/" + ename, {
+                    method: "GET",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                }).then((response) => {
+                    response.json().then((data) => {
+                        gameState.fromJson(data);
+                        redraw_field(gameState, kp, level);
+                        update_collected_label(gameState);
+                    });
+                });
+            })
+
+            return kp;
+        }
+
+        get_qr_for_ename();
+
+    </script>
+</body>

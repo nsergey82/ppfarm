@@ -1,2 +1,3 @@
 # ppfarm
-A simple farming broser game that stores state in an evault
+A simple farming browser game that stores state in an evault
+

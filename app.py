@@ -8,10 +8,9 @@ from gql.transport.aiohttp import AIOHTTPTransport
 app = Flask(__name__, static_folder="", static_url_path="")
 CORS(app)
 
-PP_SECRET_TOKEN = os.getenv(
-    "FARM_JWT_SECRET",
-    "secret"
-)
+PP_SECRET_TOKEN = os.getenv("FARM_JWT_SECRET", "secret")
+print(PP_SECRET_TOKEN[0:5])
+
 PUBLIC_PROVISIONER_URL = os.getenv(
     "PUBLIC_PROVISIONER_URL", "http://64.227.64.55:4000/graphql"
 )
@@ -33,13 +32,12 @@ def _start_client(ename):
 def _get_state_mid(client):
     query = gql(
         """
-      query { 
-        findMetaEnvelopesByOntology(ontology: "FarmingState"){
-          id
-          parsed
+        query { 
+            findMetaEnvelopesByOntology(ontology: "FarmingState"){
+                id
+            }
         }
-      }
-  """
+    """
     )
     result = client.execute(query)
     mes = result["findMetaEnvelopesByOntology"]
@@ -67,11 +65,11 @@ def _get_state_id_and_value(client, mid):
       """
     )
     result = client.execute(query)["getMetaEnvelopeById"]["envelopes"]
-    data =  {}
+    data = {}
     for i, envelope in enumerate(result):
         app.logger.debug(f"{i}, {mid}, {envelope}")
         data[envelope["ontology"]] = envelope["value"]
-    
+
     return (result[0]["id"], data)
 
 
@@ -146,7 +144,7 @@ def _delete_one_state(client):
         """
     )
     rc = client.execute(mutation)
-    if len(rc.get('errors', [])):
+    if len(rc.get("errors", [])):
         app.logger.warning(f"Error deleting: {rc.errors}")
     return True
 
@@ -170,9 +168,9 @@ def save():
         rc = _update_state_value(client, mid, gamestate)
     else:
         rc = _store_state_value(client, gamestate)
-    if len(rc.get('errors', [])):
+    if len(rc.get("errors", [])):
         app.logger.error(f"Error updating state: {rc.errors}")
-        return "Error", 500        
+        return "Error", 500
     return "OK", 200
 
 

@@ -118,7 +118,7 @@ dirt -> ploughed -> planted -> watered1 -> watered2 ... wateredk -> ripe -> dirt
 
             kp.onClick(TILE_T, (tile) => {
                 const gtile = gameState.applyTool(tile.tilePos.y, tile.tilePos.x);
-                tileToRender(k, gtile, tile)
+                tileToRender(kp, gtile, tile)
                 update_collected_label(gameState);
             });
 
